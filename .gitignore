@@ -1,0 +1,11 @@
+node_modules
+.next
+out
+dev.db
+dev.db-journal
+*.log
+.env.local
+etl/raw
+etl/output
+
+.env
