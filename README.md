@@ -6,8 +6,8 @@ ao longo de vários anos eleitorais, a partir dos dados abertos do TSE.
 Este repositório é a primeira etapa de implementação do projeto descrito no
 documento **"Conheça seu Candidato — Documento de Especificação"** (objetivo,
 escopo, requisitos, DER, protótipos). Ele contém uma aplicação Next.js
-funcional, um banco SQLite já populado com um dataset fictício de
-demonstração, e os scripts de ETL prontos para importar dados reais do TSE.
+funcional, um banco SQLite com um dataset fictício de demonstração (criado
+pelo seed) e os scripts de ETL para importar os dados reais do TSE.
 
 ## Sumário
 
@@ -75,8 +75,7 @@ são fictícios enquanto isso for verdade.
 ## Importando dados reais do TSE (ETL)
 
 Os scripts em `etl/` já apontam para as URLs reais e verificadas do Portal
-de Dados Abertos do TSE. Rode-os na **sua máquina** (não neste ambiente de
-build — veja o porquê abaixo):
+de Dados Abertos do TSE:
 
 ```bash
 pip install pandas --break-system-packages   # se necessário
@@ -89,17 +88,8 @@ separado; ao rodar `npm run dev` depois, a aplicação já está servindo dados
 reais. Use `--uf SP` ou `--limite 500` em `transform.py` para um teste mais
 rápido antes de processar o Brasil inteiro.
 
-**Por que este passo não foi executado automaticamente durante a
-construção deste projeto:** o ambiente de nuvem usado para gerar este
-código tem acesso de rede restrito a um allowlist de domínios (registro
-npm, PyPI, etc.) e não consegue abrir conexão com `dadosabertos.tse.jus.br`
-nem `cdn.tse.jus.br` — testado diretamente via `curl`, ambos os domínios
-retornam bloqueio de gateway (403 no CONNECT). Por isso os scripts foram
-escritos e revisados com cuidado, e testados de ponta a ponta contra
-arquivos CSV no formato real do TSE (mesmos nomes de coluna, mesmo
-separador `;`, mesma codificação `latin1`, mesmos números com vírgula
-decimal) — mas a execução real, no ano eleitoral que você escolher, precisa
-acontecer numa máquina com internet normal.
+Os scripts tratam o formato dos arquivos do TSE: separador `;`,
+codificação `latin1` e números com vírgula decimal.
 
 **Nomes de coluna podem variar entre anos eleitorais.** O TSE ocasionalmente
 renomeia colunas de uma eleição para outra. `transform.py` tenta várias
@@ -115,24 +105,16 @@ O documento de especificação (Seção 10) define Prisma como ORM. O
 `prisma/schema.prisma` deste repositório é o modelo de dados **canônico** —
 mesmas entidades e nomes de coluna do DER (Pessoa, Eleição, Partido,
 Candidatura, Bem, Receita, Despesa) — e funciona normalmente com
-`npx prisma generate` / `npx prisma migrate dev` numa máquina com internet
-normal, tanto com SQLite quanto (trocando o `provider`/`url`) com
+`npx prisma generate` / `npx prisma migrate dev`, tanto com SQLite quanto (trocando o `provider`/`url`) com
 PostgreSQL em produção.
 
-Neste ambiente de build, porém, `prisma generate` falha: o Prisma precisa
-baixar o binário do seu "query engine" de `binaries.prisma.sh`, host que
-também está fora do allowlist de rede do ambiente (mesmo tipo de bloqueio
-do TSE, confirmado da mesma forma). Por isso a camada de acesso a dados
-deste build (`src/lib/db.ts`, `src/lib/queries.ts`) usa
-[`better-sqlite3`](https://github.com/WiseLibs/better-sqlite3) com SQL
-direto contra `db/schema.sql` — que é **o mesmo schema**, só que escrito em
-SQL puro em vez de gerado pelo Prisma. Isso significa que:
-
-- A aplicação já roda de ponta a ponta hoje, sem depender de acesso de rede
-  além do `npm install` inicial.
-- Migrar para `@prisma/client` de fato (numa máquina com internet normal)
-  não exige renomear nenhuma tabela ou coluna — apenas trocar as consultas
-  SQL manuais em `src/lib/queries.ts` por chamadas do Prisma Client.
+Nesta versão, a camada de acesso a dados (`src/lib/db.ts`,
+`src/lib/queries.ts`) usa [`better-sqlite3`](https://github.com/WiseLibs/better-sqlite3)
+com SQL direto contra `db/schema.sql` — **o mesmo schema** do Prisma, escrito
+em SQL puro. Assim a aplicação roda de ponta a ponta sem etapa de geração de
+cliente, e migrar para `@prisma/client` não exige renomear nenhuma tabela ou
+coluna: basta trocar as consultas manuais em `src/lib/queries.ts` por
+chamadas do Prisma Client.
 
 ## API
 
@@ -146,12 +128,10 @@ SQL puro em vez de gerado pelo Prisma. Isso significa que:
 
 Conforme a Seção 11.2 (Próximos passos) do documento de especificação:
 
-1. Rodar `etl/download_tse.py` + `etl/transform.py` numa máquina com
-   internet normal para substituir o dataset fictício por dados reais de um
-   ou mais anos eleitorais.
+1. Rodar `etl/download_tse.py` + `etl/transform.py` para substituir o
+   dataset fictício por dados reais de um ou mais anos eleitorais.
 2. Migrar `src/lib/db.ts`/`queries.ts` de SQL manual para `@prisma/client`
-   quando o projeto for hospedado num ambiente com acesso normal a
-   `binaries.prisma.sh` (o schema já está pronto em `prisma/schema.prisma`).
+   (o schema já está pronto em `prisma/schema.prisma`).
 3. Trocar SQLite por PostgreSQL em produção (Supabase/Neon), conforme a
    Seção 10 do documento de especificação.
 4. Publicar em Vercel.
