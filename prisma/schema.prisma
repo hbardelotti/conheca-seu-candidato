@@ -1,0 +1,123 @@
+// Schema Prisma — "Conheça seu Candidato"
+// Modelado a partir do DER da especificação (Seção 7 do documento).
+// Entidades: Pessoa, Eleicao, Partido, Candidatura, Bem, Receita, Despesa.
+//
+// Datasource configurado para SQLite em desenvolvimento local (conforme
+// definido pelo usuário). Para produção, troca-se apenas o "provider" e a
+// "url" para PostgreSQL — o restante do schema é compatível (ver Seção 10
+// do documento de especificação: "PostgreSQL (produção) / SQLite (dev)").
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Pessoa {
+  cpf           String        @id @map("nr_cpf_candidato")
+  nome          String        @map("nm_candidato")
+  dataNascimento DateTime?    @map("dt_nascimento")
+  genero        String?       @map("ds_genero")
+  grauInstrucao String?       @map("ds_grau_instrucao")
+  ocupacao      String?       @map("ds_ocupacao")
+
+  candidaturas  Candidatura[]
+
+  @@map("pessoa")
+}
+
+model Eleicao {
+  ano          Int           @map("ano_eleicao")
+  turno        Int           @map("nr_turno")
+  descricao    String        @map("ds_eleicao")
+  data         DateTime?     @map("dt_eleicao")
+  uf           String        @map("sg_uf")
+
+  candidaturas Candidatura[]
+
+  @@id([ano, turno])
+  @@map("eleicao")
+}
+
+model Partido {
+  sigla        String        @id @map("sg_partido")
+  nome         String        @map("nm_partido")
+
+  candidaturas Candidatura[]
+
+  @@map("partido")
+}
+
+model Candidatura {
+  sqCandidato       String    @id @map("sq_candidato")
+  cpf               String    @map("nr_cpf_candidato")
+  anoEleicao        Int       @map("ano_eleicao")
+  turno             Int       @map("nr_turno")
+  siglaPartido      String    @map("sg_partido")
+  nomeUrna          String    @map("nm_urna_candidato")
+  numero            String    @map("nr_candidato")
+  cargo             String    @map("ds_cargo")
+  uf                String    @map("sg_uf")
+  situacaoCandidatura String  @map("ds_situacao_candidatura")
+  situacaoTotalizacao String @map("ds_sit_tot_turno")
+
+  pessoa    Pessoa   @relation(fields: [cpf], references: [cpf])
+  eleicao   Eleicao  @relation(fields: [anoEleicao, turno], references: [ano, turno])
+  partido   Partido  @relation(fields: [siglaPartido], references: [sigla])
+
+  bens      Bem[]
+  receitas  Receita[]
+  despesas  Despesa[]
+
+  @@index([cpf])
+  @@index([anoEleicao])
+  @@index([siglaPartido])
+  @@map("candidatura")
+}
+
+model Bem {
+  id              String      @id @default(cuid())
+  sqCandidato     String      @map("sq_candidato")
+  numeroOrdem     Int         @map("nr_ordem_bem_candidato")
+  codigoTipo      String      @map("cd_tipo_bem_candidato")
+  descricaoTipo   String      @map("ds_tipo_bem_candidato")
+  descricao       String      @map("ds_bem_candidato")
+  dataRegistro    DateTime?   @map("dt_registro")
+  valor           Float       @map("vr_bem_candidato")
+
+  candidatura     Candidatura @relation(fields: [sqCandidato], references: [sqCandidato])
+
+  @@index([sqCandidato])
+  @@map("bem")
+}
+
+model Receita {
+  sqReceita     String      @id @map("sq_receita")
+  sqCandidato   String      @map("sq_candidato")
+  data          DateTime?   @map("dt_receita")
+  valor         Float       @map("vr_receita")
+  fonte         String      @map("ds_fonte_receita")
+  doador        String?     @map("nm_doador")
+
+  candidatura   Candidatura @relation(fields: [sqCandidato], references: [sqCandidato])
+
+  @@index([sqCandidato])
+  @@map("receita")
+}
+
+model Despesa {
+  sqDespesa     String      @id @map("sq_despesa")
+  sqCandidato   String      @map("sq_candidato")
+  data          DateTime?   @map("dt_despesa")
+  valor         Float       @map("vr_despesa")
+  tipo          String      @map("ds_tipo_despesa")
+  fornecedor    String?     @map("nm_fornecedor")
+
+  candidatura   Candidatura @relation(fields: [sqCandidato], references: [sqCandidato])
+
+  @@index([sqCandidato])
+  @@map("despesa")
+}
